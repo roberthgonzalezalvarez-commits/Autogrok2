@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoGrok</title>
+  <style>
+    /* ==================== RESET & TOKENS ==================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #15202b;
+      --surface: #192734;
+      --surface-hover: #22303c;
+      --border: #38444d;
+      --text: #ffffff;
+      --text-secondary: #8899a6;
+      --primary: #1d9bf0;
+      --primary-hover: #1a8cd8;
+      --primary-light: rgba(29, 155, 240, 0.1);
+      --danger: #f4212e;
+      --success: #00ba7c;
+      --warning: #ffd400;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --transition: 0.2s ease;
+    }
+
+    html { font-size: 13px; }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      overflow-y: hidden;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ==================== SCROLLBAR ==================== */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #38444d; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #8899a6; }
+
+    /* ==================== HEADER ==================== */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-logo {
+      width: 28px; height: 28px;
+      background: var(--primary-light);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px; color: var(--primary);
+    }
+    .header-title { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: -0.3px; }
+    .header-version {
+      margin-left: auto; font-size: 11px; color: var(--text-secondary);
+      background: var(--surface-hover); padding: 4px 8px; border-radius: 20px;
+      font-weight: 500;
+    }
+    .header-status {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #8899a6;
+      transition: var(--transition);
+    }
+    .header-status.connected { background: var(--success); }
+
+    /* ==================== TABS ==================== */
+    .tabs {
+      display: flex;
+      padding: 0 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 12px 0;
+      background: none; border: none;
+      color: var(--text-secondary);
+      font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: var(--transition);
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .tab-btn:hover { color: var(--primary); background: var(--primary-light); }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      font-weight: 600;
+    }
+    .tab-btn .tab-icon { font-size: 14px; }
+    .tab-badge {
+      font-size: 10px; font-weight: 600;
+      background: var(--primary);
+      color: #fff;
+      padding: 2px 6px;
+      border-radius: 10px;
+      min-width: 18px; text-align: center;
+    }
+
+    /* ==================== TAB PANELS ==================== */
+    .tab-panel {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .tab-panel.active { display: flex; flex-direction: column; gap: 16px; }
+
+    /* ==================== COMMON ELEMENTS ==================== */
+    label {
+      display: block;
+      font-size: 11px; font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    textarea, input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      transition: all 0.2s ease;
+      outline: none;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);
+    }
+    textarea:focus, input:focus, select:focus {
+      border-color: var(--primary);
+      background: var(--bg);
+      box-shadow: 0 0 0 3px rgba(29, 155, 240, 0.1);
+    }
+    textarea {
+      resize: vertical;
+      min-height: 120px;
+      line-height: 1.5;
+    }
+
+    select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238899a6' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 30px;
+      cursor: pointer;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none; border-radius: 20px;
+      font-size: 13px; font-weight: 500; font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled {
+      background: #38444d; color: #8899a6; cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--surface-hover); color: var(--text); }
+    .btn-secondary:disabled {
+      opacity: 0.5; cursor: not-allowed;
+    }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid var(--danger);
+    }
+    .btn-danger:hover { background: rgba(244, 33, 46, 0.1); }
+    .btn-danger:disabled {
+      border-color: #38444d; color: #8899a6; cursor: not-allowed; background: transparent;
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
+    .btn-success:hover { background: #009966; }
+
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+    .btn-row {
+      display: flex; gap: 8px;
+    }
+    .btn-row .btn { flex: 1; }
+
+    /* ==================== SECTION ==================== */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .section-title {
+      font-size: 12px; font-weight: 600;
+      color: var(--text);
+      margin-bottom: 12px;
+      display: flex; align-items: center; gap: 6px;
+    }
+
+    /* ==================== PROMPT COUNTER ==================== */
+    .counter-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: var(--text-secondary);
+    }
+    .counter-bar .count {
+      font-weight: 700; color: var(--primary); font-size: 14px;
+    }
+
+    /* ==================== PROGRESS BAR ==================== */
+    .progress-container {
+      display: none;
+      flex-direction: column; gap: 8px;
+    }
+    .progress-container.visible { display: flex; }
+
+    .progress-bar-wrap {
+      width: 100%; height: 6px;
+      background: #38444d;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%; width: 0%;
+      background: var(--primary);
+      border-radius: 10px;
+      transition: width 0.4s ease;
+    }
+    .progress-info {
+      display: flex; justify-content: space-between;
+      font-size: 12px; color: var(--text-secondary); font-weight: 500;
+    }
+    .progress-info .countdown {
+      color: var(--text);
+    }
+
+    /* ==================== QUEUE LIST ==================== */
+    .queue-list {
+      display: flex; flex-direction: column; gap: 8px;
+      max-height: 340px; overflow-y: auto;
+    }
+
+    .queue-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .queue-item:hover { border-color: #8899a6; }
+
+    .queue-item.running {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+    .queue-item.running::before {
+      content: '';
+      position: absolute; left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--primary);
+    }
+    .queue-item.done { border-color: var(--success); background: rgba(0, 186, 124, 0.1); }
+    .queue-item.done::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--success);
+    }
+    .queue-item.error { border-color: var(--danger); background: rgba(244, 33, 46, 0.1); }
+    .queue-item.error::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--danger);
+    }
+
+    .qi-status { font-size: 16px; flex-shrink: 0; width: 22px; text-align: center; }
+    .qi-body { flex: 1; min-width: 0; }
+    .qi-text {
+      font-size: 13px; font-weight: 500; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .qi-meta {
+      font-size: 11px; color: var(--text-secondary); margin-top: 4px;
+    }
+    .qi-actions {
+      display: flex; gap: 6px; flex-shrink: 0;
+    }
+    .qi-btn {
+      width: 28px; height: 28px;
+      border: 1px solid transparent; border-radius: 50%;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent;
+      color: var(--text-secondary);
+      transition: var(--transition);
+    }
+    .qi-btn:hover { background: var(--surface-hover); color: var(--text); border-color: var(--border); }
+
+    .queue-empty {
+      text-align: center; padding: 40px 20px;
+      color: var(--text-secondary); font-size: 13px;
+    }
+    .queue-empty .empty-icon { font-size: 32px; margin-bottom: 12px; opacity: 0.8; }
+
+    /* ==================== CONFIG FIELDS ==================== */
+    .config-group {
+      display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px;
+    }
+    .config-group:last-child { margin-bottom: 0; }
+    .config-row {
+      display: flex; gap: 12px; align-items: end; margin-bottom: 12px;
+    }
+    .config-row .config-group { flex: 1; margin-bottom: 0; }
+
+    /* ==================== FIELDS DETECTED ==================== */
+    .detected-list {
+      max-height: 200px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .detected-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .detected-item:hover { border-color: var(--primary); background: var(--primary-light); }
+    .detected-item .di-type {
+      font-size: 10px; font-weight: 600;
+      padding: 2px 6px; border-radius: 4px;
+      background: #38444d; color: var(--text);
+      flex-shrink: 0;
+    }
+    .detected-item .di-info { color: var(--text); font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .detected-item .di-selector { color: var(--text-secondary); font-family: monospace; font-size: 11px; }
+
+    /* ==================== LOG ==================== */
+    .log-container {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      max-height: 120px;
+      overflow-y: auto;
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 11px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+    .log-line { white-space: nowrap; }
+    .log-line .log-time { color: #8899a6; margin-right: 8px; }
+    .log-line.log-ok .log-msg { color: var(--success); }
+    .log-line.log-err .log-msg { color: var(--danger); }
+    .log-line.log-info .log-msg { color: var(--primary); }
+    .log-line.log-warn .log-msg { color: var(--warning); }
+
+    /* ==================== TAB CONNECTION INFO ==================== */
+    .tab-info {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+    .tab-info-icon { font-size: 24px; }
+    .tab-info-body { flex: 1; min-width: 0; }
+    .tab-info-title {
+      font-size: 13px; font-weight: 600; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .tab-info-url {
+      font-size: 11px; color: var(--text-secondary);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .no-tab {
+      text-align: center; padding: 30px;
+      color: var(--text-secondary); font-size: 13px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .no-tab .no-tab-icon { font-size: 32px; margin-bottom: 12px; opacity: 0.8; }
+
+    /* ==================== FOOTER ==================== */
+    .footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: var(--text-secondary);
+      background: var(--surface);
+      font-weight: 500;
+    }
+
+    /* ==================== ANIMATIONS ==================== */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== HEADER ==================== -->
+  <div class="header">
+    <div class="header-logo">AG</div>
+    <span class="header-title">AutoGrok</span>
+    <span class="header-version">v1.0</span>
+    <div class="header-status" id="statusDot" title="No conectado"></div>
+  </div>
+
+  <!-- ==================== TABS ==================== -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="prompts">
+      <span class="tab-icon">✏️</span> Prompts
+    </button>
+    <button class="tab-btn" data-tab="queue">
+      <span class="tab-icon">📋</span> Cola
+      <span class="tab-badge" id="queueBadge" style="display:none">0</span>
+    </button>
+    <button class="tab-btn" data-tab="config">
+      <span class="tab-icon">⚙️</span> Config
+    </button>
+    <button class="tab-btn" data-tab="page">
+      <span class="tab-icon">🌐</span> Página
+    </button>
+  </div>
+
+  <!-- ==================== PROMPTS TAB ==================== -->
+  <div class="tab-panel active" id="panel-prompts">
+    <div class="section">
+      <div class="section-title">📝 Lista de Prompts para Video</div>
+      <textarea id="promptsInput" placeholder="Pega tus prompts aquí, uno por línea...&#10;&#10;Ejemplo:&#10;A futuristic city at sunset, cinematic camera pan&#10;A robot painting in watercolors, hyperrealistic&#10;Underwater crystal palace, slow motion"></textarea>
+      <div class="counter-bar" style="margin-top: 8px;">
+        <span>Prompts detectados: <span class="count" id="promptCount">0</span></span>
+        <span id="promptChars">0 chars</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnStart">▶ Cargar y ejecutar</button>
+      <button class="btn btn-secondary" id="btnPause" disabled>⏸ Pausar</button>
+      <button class="btn btn-danger" id="btnStop" disabled>⏹ Detener</button>
+    </div>
+
+    <div class="progress-container" id="progressContainer">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div class="progress-info">
+        <span id="progressText">0 / 0</span>
+        <span class="countdown" id="countdownText"></span>
+      </div>
+    </div>
+
+    <div class="section" style="padding: 8px 10px;">
+      <div class="section-title" style="margin-bottom: 6px;">📊 Log de actividad</div>
+      <div class="log-container" id="logContainer">
+        <div class="log-line log-info"><span class="log-time">--:--</span><span class="log-msg">Esperando inicio…</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== QUEUE TAB ==================== -->
+  <div class="tab-panel" id="panel-queue">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 4px; gap: 4px;">
+      <div class="section-title" style="margin:0;">📋 Cola de ejecución</div>
+      <div style="display:flex; gap: 4px;">
+        <button class="btn btn-danger btn-sm" id="btnClearQueue" title="Borrar Cola"><span style="font-size: 14px;">🗑️</span></button>
+        <button class="btn btn-secondary btn-sm" id="btnExportQueue" disabled>💾 Export</button>
+      </div>
+    </div>
+    <div class="queue-list" id="queueList">
+      <div class="queue-empty">
+        <div class="empty-icon">📭</div>
+        <div>No hay prompts en la cola</div>
+        <div style="margin-top:4px; font-size:10px;">Carga prompts desde la pestaña Prompts</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIG TAB ==================== -->
+  <div class="tab-panel" id="panel-config">
+    <div class="section">
+      <div class="section-title">🎯 Selectores CSS</div>
+      <div class="config-group">
+        <label>Campo de texto (input/textarea)</label>
+        <input type="text" id="cfgInput" placeholder="textarea, div[contenteditable='true']">
+      </div>
+      <div class="config-group" style="margin-top:8px;">
+        <label>Botón enviar</label>
+        <input type="text" id="cfgSubmit" placeholder="button[aria-label='Grok something']">
+      </div>
+      <div class="config-group" style="margin-top:8px;">
+        <label>Indicador de carga (loader)</label>
+        <input type="text" id="cfgLoader" placeholder="svg.animate-spin, .loading">
+      </div>
+      <div class="config-group" style="margin-top:8px;">
+        <label>Selector de resultado</label>
+        <input type="text" id="cfgResult" placeholder="video, .grok-video-result">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">⏱ Tiempos y reintentos</div>
+      <div class="config-row">
+        <div class="config-group">
+          <label>Delay entre prompts</label>
+          <select id="cfgDelay">
+            <option value="5000">5 segundos</option>
+            <option value="10000" selected>10 segundos</option>
+            <option value="15000">15 segundos</option>
+            <option value="30000">30 segundos</option>
+            <option value="60000">1 minuto</option>
+            <option value="120000">2 minutos</option>
+            <option value="180000">3 minutos</option>
+            <option value="300000">5 minutos</option>
+          </select>
+        </div>
+        <div class="config-group">
+          <label>Reintentos</label>
+          <input type="number" id="cfgRetries" value="2" min="0" max="10">
+        </div>
+      </div>
+      <div class="config-group" style="margin-top:8px;">
+        <label>Timeout generación (segundos)</label>
+        <input type="number" id="cfgTimeout" value="180" min="10" max="600">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">📥 Descargas automáticas</div>
+      <div class="config-group">
+        <label>Nombre de la carpeta</label>
+        <input type="text" id="cfgFolder" placeholder="AutoGrok_Downloads">
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="btnSaveConfig" style="width:100%;">💾 Guardar configuración</button>
+  </div>
+
+  <!-- ==================== PAGE TAB ==================== -->
+  <div class="tab-panel" id="panel-page">
+    <div class="section">
+      <div class="section-title">🔗 Pestaña objetivo</div>
+      <div id="tabInfoContainer">
+        <div class="no-tab">
+          <div class="no-tab-icon">🔌</div>
+          <div>Ninguna pestaña conectada</div>
+          <div style="margin-top:4px; font-size:10px;">Abre Grok y pulsa el botón</div>
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn btn-primary" id="btnUseTab">🖥 Usar pestaña activa</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🔍 Detectar campos</div>
+      <button class="btn btn-secondary" id="btnDetect" style="width:100%; margin-bottom: 10px;">🔎 Detectar inputs y botones</button>
+
+      <div id="detectedInputs" style="display:none;">
+        <label style="display:block; margin-bottom:6px;">Inputs encontrados</label>
+        <div class="detected-list" id="detectedInputsList"></div>
+      </div>
+      <div id="detectedButtons" style="display:none; margin-top:10px;">
+        <label style="display:block; margin-bottom:6px;">Botones encontrados</label>
+        <div class="detected-list" id="detectedButtonsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FOOTER ==================== -->
+  <div class="footer">
+    <span>AutoGrok · Grok Automation</span>
+    <span id="footerStatus">Idle</span>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
